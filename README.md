@@ -50,7 +50,9 @@ pnpm build
 
 Copy `.env.example` to `.env` when configuration needs to change. `FIRMS_MAP_KEY` is required for wildfire detections and can be requested from NASA FIRMS; without it, only that provider is shown as unconfigured. Set `PROVIDER_USER_AGENT` to an identifying application/contact string for NWS. Provider TTLs are configurable; USGS/NWS default to two minutes and EONET/FIRMS to 15 minutes.
 
-For a production build, run `pnpm build`, serve `apps/web/dist` from a static host, and run `node apps/api/dist/server.js` behind the same origin or an `/api` reverse proxy.
+For production, run `pnpm build` then `pnpm start`. Fastify serves the built dashboard from `apps/web/dist` and the API from the same origin.
+
+On Railway, deploy the app from the repository root using `railway.json` and add a private `postgis/postgis:16-3.4` service with persistent storage. Set the app's `DATABASE_URL` to the PostGIS service's private connection URL and set `IN_PROCESS_INGESTION=true`. Railpack reads the Node and pnpm requirements from `package.json`; Railway runs the database migrations before starting the app. Generate a public domain for the app service only.
 
 ## API
 

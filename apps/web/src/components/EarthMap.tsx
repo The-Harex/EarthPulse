@@ -34,6 +34,7 @@ export function EarthMap({
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | undefined>(undefined);
+  const mapLoadedRef = useRef(false);
   const eventsRef = useRef(events);
   const observationsRef = useRef(observations);
   const onSelectRef = useRef(onSelect);
@@ -201,11 +202,17 @@ export function EarthMap({
         viewportTimer = window.setTimeout(() => {
           const bounds = map.getBounds();
           onViewportChangeRef.current?.({
-            bounds: [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()],
+            bounds: [
+              Math.max(-180, Math.min(180, bounds.getWest())),
+              Math.max(-90, Math.min(90, bounds.getSouth())),
+              Math.max(-180, Math.min(180, bounds.getEast())),
+              Math.max(-90, Math.min(90, bounds.getNorth())),
+            ],
             zoom: map.getZoom(),
           });
         }, 300);
       };
+      mapLoadedRef.current = true;
       map.on('moveend', publishViewport);
       publishViewport();
     });
@@ -218,6 +225,7 @@ export function EarthMap({
 
     return () => {
       window.clearTimeout(viewportTimer);
+      mapLoadedRef.current = false;
       observer.disconnect();
       map.remove();
       mapRef.current = undefined;
@@ -226,20 +234,20 @@ export function EarthMap({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map?.isStyleLoaded()) return;
+    if (!map || !mapLoadedRef.current) return;
     (map.getSource('events') as GeoJSONSource | undefined)?.setData(eventPoints(events));
     (map.getSource('weather-alerts') as GeoJSONSource | undefined)?.setData(alertPolygons(events));
   }, [events]);
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map?.isStyleLoaded()) return;
+    if (!map || !mapLoadedRef.current) return;
     (map.getSource('wildfires') as GeoJSONSource | undefined)?.setData(wildfireFeatures(observations));
   }, [observations]);
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map?.isStyleLoaded()) return;
+    if (!map || !mapLoadedRef.current) return;
     const data =
       selected?.latitude != null && selected.longitude != null
         ? eventPoints([selected])
@@ -255,7 +263,7 @@ export function EarthMap({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map?.isStyleLoaded() || !placeTarget) return;
+    if (!map || !mapLoadedRef.current || !placeTarget) return;
     if (placeTarget.boundingBox) {
       const [west, south, east, north] = placeTarget.boundingBox;
       map.fitBounds(
@@ -272,7 +280,7 @@ export function EarthMap({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map?.isStyleLoaded()) return;
+    if (!map || !mapLoadedRef.current) return;
     const point = nearbyLocation
       ? {
           type: 'FeatureCollection' as const,

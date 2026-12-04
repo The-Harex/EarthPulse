@@ -12,7 +12,16 @@ export default defineRailway(() => {
   const EarthPulse = service("EarthPulse", {
     replicas: { "us-west2": 1 },
     networking: { privateNetworkEndpoint: "earthpulse" },
-    env: { DATABASE_SSL: preserve(), DATABASE_URL: preserve(), PROVIDER_USER_AGENT: preserve(), WEB_ORIGIN: preserve() },
+    env: {
+      DATABASE_SSL: preserve(),
+      DATABASE_URL: preserve(),
+      FIRMS_MAP_KEY: preserve(),
+      GEOCODER_USER_AGENT: preserve(),
+      IN_PROCESS_INGESTION: preserve(),
+      LOG_LEVEL: preserve(),
+      PROVIDER_USER_AGENT: preserve(),
+      WEB_ORIGIN: preserve(),
+    },
   });
 
   return project("EarthPulse", {

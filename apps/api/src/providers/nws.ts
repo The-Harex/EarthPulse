@@ -1,12 +1,18 @@
-import { ProviderError } from './providerError.js';
+import { fetchWithRetry, type FetchResult } from './httpClient.js';
+import type { ProviderRequestOptions } from './usgs.js';
 
 export class NwsProvider {
   constructor(private readonly url: string, private readonly userAgent: string) {}
-  async fetchAlerts(): Promise<unknown> {
-    let response: Response;
-    try { response = await fetch(this.url, { headers: { accept: 'application/geo+json, application/json', 'user-agent': this.userAgent }, signal: AbortSignal.timeout(10_000) }); }
-    catch { throw new ProviderError('upstream', 'NWS did not respond in time.'); }
-    if (!response.ok) throw new ProviderError('upstream', `NWS returned status ${response.status}.`);
-    try { return await response.json(); } catch { throw new ProviderError('malformed', 'NWS returned unreadable data.'); }
+
+  fetchAlerts(options?: ProviderRequestOptions): Promise<FetchResult<unknown>> {
+    return fetchWithRetry<unknown>(this.url, {
+      providerLabel: 'NWS',
+      accept: 'application/geo+json, application/json',
+      userAgent: this.userAgent,
+      parse: 'json',
+      ...(options?.timeoutMs != null ? { timeoutMs: options.timeoutMs } : {}),
+      ...(options?.retries != null ? { retries: options.retries } : {}),
+      ...(options?.validators ? { validators: options.validators } : {}),
+    });
   }
 }

@@ -64,6 +64,8 @@ export interface ProviderStateTable {
   updated_count: number;
   rejected_count: number;
   error_code: string | null;
+  etag: string | null;
+  last_modified: string | null;
   updated_at: Generated<Timestamp>;
 }
 
@@ -98,4 +100,3 @@ export type NewEarthEventRow = Insertable<EarthEventsTable>;
 export type EarthEventUpdate = Updateable<EarthEventsTable>;
 export type EarthObservationRow = Selectable<EarthObservationsTable>;
 export type SpaceWeatherRow = Selectable<SpaceWeatherEventsTable>;
-

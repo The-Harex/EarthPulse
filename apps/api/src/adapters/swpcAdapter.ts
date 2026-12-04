@@ -36,36 +36,38 @@ export function adaptSwpcProducts(payload: { kp: unknown; alerts: unknown; solar
   const events: NormalizedSpaceWeatherEvent[] = [];
   let rejectedCount = 0;
 
-  if (Array.isArray(payload.kp) && payload.kp.length > 1) {
-    const header = Array.isArray(payload.kp[0]) ? payload.kp[0].map(String) : [];
+  if (Array.isArray(payload.kp)) {
+    const firstRow: unknown = payload.kp[0];
+    const tabular = Array.isArray(firstRow);
+    const header = tabular ? firstRow.map(String) : [];
     const timeIndex = header.findIndex((value) => /time/i.test(value));
     const kpIndex = header.findIndex((value) => /kp/i.test(value));
-    if (timeIndex >= 0 && kpIndex >= 0) {
-      for (const raw of payload.kp.slice(1)) {
-        if (!Array.isArray(raw)) {
-          rejectedCount++;
-          continue;
-        }
-        const observedAt = iso(raw[timeIndex]);
-        const kp = parseNumber(raw[kpIndex]);
-        if (!observedAt || kp == null) {
-          rejectedCount++;
-          continue;
-        }
-        const providerEventId = `kp:${observedAt}`;
-        events.push({
-          id: `swpc:${providerEventId}`,
-          providerEventId,
-          kind: 'geomagnetic',
-          title: `Planetary K-index ${kp.toFixed(1)}`,
-          observedAt,
-          severity: severityForKp(kp),
-          value: kp,
-          unit: 'Kp',
-          sourceUrl: 'https://www.swpc.noaa.gov/',
-          metadata: { raw },
-        });
+    for (const raw of tabular ? payload.kp.slice(1) : payload.kp) {
+      const time = tabular ? raw?.[timeIndex] : raw?.time_tag;
+      const value = tabular ? raw?.[kpIndex] : raw?.Kp;
+      const observedAt = iso(
+        typeof time === 'string' && /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(time)
+          ? `${time.replace(' ', 'T')}Z`
+          : time,
+      );
+      const kp = typeof value === 'number' || (typeof value === 'string' && value.trim()) ? parseNumber(value) : null;
+      if (!observedAt || kp == null || kp < 0 || kp > 9) {
+        rejectedCount++;
+        continue;
       }
+      const providerEventId = `kp:${observedAt}`;
+      events.push({
+        id: `swpc:${providerEventId}`,
+        providerEventId,
+        kind: 'geomagnetic',
+        title: `Planetary K-index ${kp.toFixed(1)}`,
+        observedAt,
+        severity: severityForKp(kp),
+        value: kp,
+        unit: 'Kp',
+        sourceUrl: 'https://www.swpc.noaa.gov/',
+        metadata: { raw },
+      });
     }
   }
 

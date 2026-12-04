@@ -93,6 +93,8 @@ export type NearbySummary = z.infer<typeof nearbySummarySchema>;
 
 export const eventsResponseSchema = z.object({ events: z.array(earthEventSchema), relations: z.array(eventRelationSchema).default([]), summary: z.custom<ActivitySummary>(), meta: z.object({ fetchedAt: z.iso.datetime(), servedAt: z.iso.datetime(), cache: z.enum(['fresh', 'stale', 'partial']), rejectedCount: z.number().int().nonnegative(), providers: providersSchema, warning: z.object({ code: z.string(), message: z.string() }).optional() }) });
 export type EventsResponse = z.infer<typeof eventsResponseSchema>;
+export const eventDetailResponseSchema = z.object({ event: earthEventSchema, relations: z.array(eventRelationSchema).default([]), highlights: z.object({ eventIds: z.array(z.string()) }).optional() });
+export type EventDetailResponse = z.infer<typeof eventDetailResponseSchema>;
 export const observationFeatureSchema = z.union([earthObservationSchema.extend({ kind: z.literal('observation') }), z.object({ kind: z.literal('cluster'), id: z.string(), latitude: z.number(), longitude: z.number(), count: z.number().int().positive(), latestAt: z.iso.datetime(), maxFireRadiativePower: z.number().optional() })]);
 export type ObservationFeature = z.infer<typeof observationFeatureSchema>;
 export const observationsResponseSchema = z.object({ features: z.array(observationFeatureSchema), totalDetections: z.number().int().nonnegative(), representation: z.enum(['clusters', 'observations']), meta: z.object({ fetchedAt: z.iso.datetime().nullable(), cache: z.enum(['fresh', 'stale', 'partial']), provider: providerStatusSchema }) });

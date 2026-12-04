@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -12,6 +12,68 @@ describe('persistedApp', () => {
     expect(resolveSafeStaticPath(dir, '/')).toBe(join(dir, 'index.html'));
     expect(resolveSafeStaticPath(dir, '/../../etc/passwd')).toBeNull();
     expect(resolveSafeStaticPath(dir, '/%2e%2e/%2e%2e/etc/passwd')).toBeNull();
+  });
+
+  it('serves the web app and its assets without falling back for API or non-GET requests', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'earthpulse-web-'));
+    const html = '<html>Earth Pulse</html>';
+    mkdirSync(join(dir, 'assets'));
+    writeFileSync(join(dir, 'index.html'), html);
+    writeFileSync(join(dir, 'assets', 'index.js'), 'console.log("Earth Pulse");');
+    vi.stubEnv('WEB_DIST_DIR', dir);
+    const options = {
+      logger: false,
+      services: {
+        persistedEvents: {
+          getEvents: vi.fn(),
+          getEventDetail: vi.fn(),
+          getStatus: vi.fn().mockResolvedValue({ database: { ready: true } }),
+          globalPulse: vi.fn(),
+        },
+        observations: { query: vi.fn() },
+        states: { get: vi.fn() },
+        airQuality: { current: vi.fn() },
+        nearby: { get: vi.fn(), localPulse: vi.fn() },
+        spaceWeather: { summary: vi.fn() },
+        geocode: { search: vi.fn() },
+      },
+    };
+    const app = buildPersistedApp(options);
+    try {
+      for (const url of ['/', '/places/reykjavik?zoom=4', '/apiary']) {
+        const response = await app.inject({ method: 'GET', url });
+        expect(response.statusCode).toBe(200);
+        expect(response.headers['content-type']).toMatch(/^text\/html\b/);
+        expect(response.body).toBe(html);
+      }
+
+      const asset = await app.inject({ method: 'GET', url: '/assets/index.js?v=1' });
+      expect(asset.statusCode).toBe(200);
+      expect(asset.headers['content-type']).toMatch(/^text\/javascript\b/);
+      expect(asset.body).toBe('console.log("Earth Pulse");');
+
+      const status = await app.inject({ method: 'GET', url: '/api/status' });
+      expect(status.json()).toEqual({ database: { ready: true } });
+      for (const [method, url] of [['GET', '/api?probe=1'], ['GET', '/api/unknown'], ['POST', '/']] as const) {
+        const missing = await app.inject({ method, url });
+        expect(missing.statusCode).toBe(404);
+        expect(missing.json()).toMatchObject({ error: { code: 'NOT_FOUND' } });
+      }
+
+      vi.stubEnv('WEB_DIST_DIR', join(dir, 'absent'));
+      const apiOnlyApp = buildPersistedApp(options);
+      try {
+        const missing = await apiOnlyApp.inject({ method: 'GET', url: '/' });
+        expect(missing.statusCode).toBe(404);
+        expect(missing.json()).toMatchObject({ error: { code: 'NOT_FOUND' } });
+      } finally {
+        await apiOnlyApp.close();
+      }
+    } finally {
+      await app.close();
+      vi.unstubAllEnvs();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('validates composite cursors and delegates /api/pulse/local to localPulse', async () => {

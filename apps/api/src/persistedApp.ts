@@ -4,6 +4,7 @@ import { earthEventTypeSchema, severitySchema } from '@earth-pulse/shared';
 import { existsSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { extname, join, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { config } from './config.js';
 import { createDatabase, type EarthPulseDatabase } from './db/database.js';
@@ -250,9 +251,10 @@ export function buildPersistedApp(options: BuildPersistedAppOptions = {}) {
     }
   });
 
+  const webRoot = process.env.WEB_DIST_DIR ?? fileURLToPath(new URL('../../web/dist', import.meta.url));
+  const hasWebDist = existsSync(join(webRoot, 'index.html'));
   app.setNotFoundHandler(async (request, reply) => {
-    const webRoot = process.env.WEB_DIST_DIR ?? join(process.cwd(), 'apps/web/dist');
-    if (request.method === 'GET' && !request.url.startsWith('/api') && existsSync(webRoot)) {
+    if (hasWebDist && request.method === 'GET' && !/^\/api(?:[/?]|$)/.test(request.url)) {
       const filePath = resolveSafeStaticPath(webRoot, request.url);
       if (filePath) {
         return reply.type(contentTypes[extname(filePath)] ?? 'application/octet-stream').send(await readFile(filePath));

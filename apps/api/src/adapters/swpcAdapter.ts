@@ -46,7 +46,7 @@ export function adaptSwpcProducts(payload: { kp: unknown; alerts: unknown; solar
       const time = tabular ? raw?.[timeIndex] : raw?.time_tag;
       const value = tabular ? raw?.[kpIndex] : raw?.Kp;
       const observedAt = iso(
-        typeof time === 'string' && /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(time)
+        !tabular && typeof time === 'string' && /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(time)
           ? `${time.replace(' ', 'T')}Z`
           : time,
       );
